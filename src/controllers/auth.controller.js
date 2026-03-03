@@ -1,11 +1,11 @@
-import { authMeService, userLoginService, userRegisterService } from "../services/auth.service.js";
+import { authMeService, userLoginService, userRegisterService, verifyAccountService } from "../services/auth.service.js";
 
 const userRegister = async (req, res) => {
     try {
         const user = await userRegisterService(req.body);
-        return res.status(201).json({
+        return res.status(200).json({
             success: true,
-            message: "User registered successfully",
+            message: "Verify your account",
             data: user
         });
     }
@@ -17,6 +17,22 @@ const userRegister = async (req, res) => {
     }
 };
 
+const verifyAccount = async (req, res) => {
+    try {
+        const result = await verifyAccountService(req.body.email, req.body.otp);
+        return res.status(201).json({
+            success: true,
+            message: "User registerd successfully",
+            data: result
+        });
+    }
+    catch(error) {
+        return res.status(error?.statusCode || 500).json({
+            success: false,
+            message: error?.message || "Something went wrong"
+        });
+    }
+};
 
 const userLogin = async (req, res) => {
     try {
@@ -87,4 +103,4 @@ const authMe = async (req, res) => {
 
 
 
-export { userRegister, userLogin, userLogout, authMe };
+export { userRegister, verifyAccount, userLogin, userLogout, authMe };

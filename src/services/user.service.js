@@ -1,4 +1,4 @@
-import pool from "../config/db.config.js"
+import { pool } from "../config/db.config.js"
 
 import { ApiError } from "../utils/error_class.js";
 import bcrypt from "bcryptjs";

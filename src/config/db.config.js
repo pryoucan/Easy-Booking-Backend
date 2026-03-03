@@ -1,11 +1,9 @@
 import pg from "pg";
-import dotenv from "dotenv";
-
-dotenv.config();
+import "../bootstrap.js";
 
 const { Pool } = pg;
 
-const pool = new Pool({
+export const pool = new Pool({
     host: process.env.DB_HOST,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
@@ -14,11 +12,9 @@ const pool = new Pool({
 });
 
 pool.on("connect", () => {
-    console.log("PostgreSQL connected successfully", "✅");
+    console.log("PostgreSQL connected successfully");
 });
 
 pool.on("error", () => {
-    console.log("PostgreSQL connection failed", "❌", error);
+    console.log("PostgreSQL connection failed", error);
 });
-
-export default pool;

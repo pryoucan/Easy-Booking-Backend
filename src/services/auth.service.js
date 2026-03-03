@@ -1,8 +1,13 @@
-import pool from "../config/db.config.js";
+import { pool } from "../config/db.config.js";
+import { redis } from "../config/redis.config.js";
+import { ApiError } from "../utils/error_class.js";
+import { Resend } from "resend";
+
+import "../bootstrap.js";
+
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
-
-import { ApiError } from "../utils/error_class.js";
+import { otpGenerator } from "../utils/otp_generator.js";
 
 const userRegisterService = async ({ username, email, password }) => {
     const existingUser = await pool.query(
@@ -14,18 +19,64 @@ const userRegisterService = async ({ username, email, password }) => {
         throw new ApiError(404, "User already exists with this email");
     }
 
+    const otp = otpGenerator();
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const result = await resend.emails.send({
+        from: "Easy Booking <onboarding@resend.dev>",
+        to: `${email}`,
+        subject: "Easy-Booking Verification Code",
+        text: `Your Easy-Booking account verification code is: ${otp}`
+    });
+
+    if (!result.data) {
+        console.log(result)
+        throw new ApiError(result?.error?.statusCode, result?.error?.message);
+    }
+
+    console.log(result);
+    
     const hashPassword = await bcrypt.hash(password, 10);
 
-    const user = await pool.query(
-        `INSERT INTO users (username, email, password) 
-        VALUES ($1, $2, $3)
-        RETURNING *`,
-        [username, email, hashPassword]
-    );
+    const redisKey = `register:${email}`;
+    const redisValue = JSON.stringify({
+        "username": `${username}`,
+        "email": `${email}`,
+        "password": `${hashPassword}`,
+        "otp": `${otp}`,
+        "purpose": "Account verification"
+    });
 
-    return user.rows[0];
+    await redis.set(redisKey, redisValue, { ex: 300 });
+    const value = await redis.get(redisKey);
+    return "Verification-pending";
 };
 
+
+const verifyAccountService = async(email, otp) => {
+    const result = await redis.get(`register:${email}`);
+    if(!result) {
+        throw new ApiError(400, "OTP expired or invalid");
+    }
+
+    const pendingUser = JSON.parse(JSON.stringify(result));
+    const savedOtp = pendingUser.otp;
+
+    if(otp !== savedOtp) {
+        throw new ApiError(400, "Invalid OTP");
+    }
+
+    const user = await pool.query(`
+        INSERT INTO users
+        (username, email, password)
+        VALUES
+        ($1, $2, $3)
+        RETURNING id, username, email`,
+        [pendingUser.username, pendingUser.email, pendingUser.password]
+    );
+
+    await redis.del(`register:${email}`);
+    return user.rows[0];
+}
 
 const userLoginService = async ({ email, password }) => {
     const user = await pool.query(
@@ -62,4 +113,4 @@ const authMeService = async (uId) => {
 };
 
 
-export { userRegisterService, userLoginService, authMeService };
+export { userRegisterService, verifyAccountService, userLoginService, authMeService };

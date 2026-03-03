@@ -7,8 +7,9 @@ import cookieParser from "cookie-parser";
 import { authRoute } from "./routes/auth.route.js";
 import { movieRoute } from "./routes/movie.route.js";
 import { theatreRoute } from "./routes/theatre.route.js";
-import pool from "./config/db.config.js";
+import { pool } from "./config/db.config.js";
 import { userRoute } from "./routes/user.route.js";
+import { redis } from "./config/redis.config.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -30,6 +31,8 @@ app.use("/api/v1/theatres", theatreRoute);
 
 const startServer = async () => {
     await pool.query("SELECT 1");
+    await redis.set("health", "ok");
+    console.log("Redis connected successfully");
     try {
         app.listen(PORT, () => {
         console.log(`Server is running on port:${PORT}`);
